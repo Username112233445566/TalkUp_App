@@ -1,0 +1,305 @@
+{
+  "current_user_id": "u_1",
+  "users": [
+    {
+      "id": "u_1",
+      "phone": "+996700000001",
+      "username": "umar",
+      "display_name": "Umar",
+      "avatar_url": null,
+      "bio": "Building TalkUp",
+      "is_online": true,
+      "last_seen_at": "2026-03-09T10:30:00Z",
+      "is_verified": false
+    },
+    {
+      "id": "u_2",
+      "phone": "+996700000002",
+      "username": "ali",
+      "display_name": "Ali",
+      "avatar_url": null,
+      "bio": "Backend developer",
+      "is_online": false,
+      "last_seen_at": "2026-03-09T09:50:00Z",
+      "is_verified": false
+    },
+    {
+      "id": "u_3",
+      "phone": "+996700000003",
+      "username": "team",
+      "display_name": "TalkUp Team",
+      "avatar_url": null,
+      "bio": "Core team",
+      "is_online": true,
+      "last_seen_at": "2026-03-09T10:25:00Z",
+      "is_verified": true
+    }
+  ],
+  "chats": [
+    {
+      "id": "c_1",
+      "type": "private",
+      "title": null,
+      "description": null,
+      "username": null,
+      "photo_url": null,
+      "is_public": false,
+      "created_by": "u_1",
+      "last_message_id": "m_3",
+      "last_message_at": "2026-03-09T10:31:00Z",
+      "member_count": 2,
+      "created_at": "2026-03-08T09:00:00Z",
+      "updated_at": "2026-03-09T10:31:00Z"
+    },
+    {
+      "id": "c_2",
+      "type": "group",
+      "title": "TalkUp Team",
+      "description": "Core team discussion",
+      "username": null,
+      "photo_url": null,
+      "is_public": false,
+      "created_by": "u_1",
+      "last_message_id": "m_6",
+      "last_message_at": "2026-03-09T08:10:00Z",
+      "member_count": 3,
+      "created_at": "2026-03-07T12:00:00Z",
+      "updated_at": "2026-03-09T08:10:00Z"
+    }
+  ],
+  "chat_members": [
+    {
+      "chat_id": "c_1",
+      "user_id": "u_1",
+      "role": "member",
+      "joined_at": "2026-03-08T09:00:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_3",
+      "unread_count": 0,
+      "is_archived": false,
+      "left_at": null
+    },
+    {
+      "chat_id": "c_1",
+      "user_id": "u_2",
+      "role": "member",
+      "joined_at": "2026-03-08T09:00:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_3",
+      "unread_count": 0,
+      "is_archived": false,
+      "left_at": null
+    },
+    {
+      "chat_id": "c_2",
+      "user_id": "u_1",
+      "role": "owner",
+      "joined_at": "2026-03-07T12:00:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_6",
+      "unread_count": 0,
+      "is_archived": false,
+      "left_at": null
+    },
+    {
+      "chat_id": "c_2",
+      "user_id": "u_2",
+      "role": "admin",
+      "joined_at": "2026-03-07T12:05:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_6",
+      "unread_count": 0,
+      "is_archived": false,
+      "left_at": null
+    },
+    {
+      "chat_id": "c_2",
+      "user_id": "u_3",
+      "role": "member",
+      "joined_at": "2026-03-07T12:10:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_5",
+      "unread_count": 1,
+      "is_archived": false,
+      "left_at": null
+    }
+  ],
+  "messages": [
+    {
+      "id": "m_1",
+      "chat_id": "c_1",
+      "sender_id": "u_1",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Салам",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T10:20:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_2",
+      "chat_id": "c_1",
+      "sender_id": "u_2",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Салам, как дела?",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T10:21:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_3",
+      "chat_id": "c_1",
+      "sender_id": "u_2",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Как идет разработка?",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T10:31:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_4",
+      "chat_id": "c_2",
+      "sender_id": "u_1",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Нужно сначала сделать MVP",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T08:00:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_5",
+      "chat_id": "c_2",
+      "sender_id": "u_2",
+      "sender_type": "user",
+      "reply_to_message_id": "m_4",
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Согласен, начнем с чатов и сообщений",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T08:05:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_6",
+      "chat_id": "c_2",
+      "sender_id": "u_3",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "UI можно пока делать на mock JSON",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T08:10:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_7",
+      "chat_id": "c_2",
+      "sender_id": "u_1",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "image",
+      "text": null,
+      "caption": "Вот пример экрана списка чатов",
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T08:12:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    }
+  ],
+  "attachments": [
+    {
+      "id": "a_1",
+      "message_id": "m_7",
+      "file_type": "image",
+      "file_url": "https://example.com/mock/chat-list.png",
+      "thumbnail_url": "https://example.com/mock/chat-list-thumb.png",
+      "storage_key": "mock/chat-list.png",
+      "file_name": "chat-list.png",
+      "mime_type": "image/png",
+      "file_size": 184320,
+      "duration_seconds": null,
+      "width": 1080,
+      "height": 1920,
+      "sort_order": 0,
+      "created_at": "2026-03-09T08:12:00Z"
+    }
+  ],
+  "message_statuses": [
+    {
+      "message_id": "m_1",
+      "user_id": "u_2",
+      "status": "read",
+      "status_at": "2026-03-09T10:21:30Z"
+    },
+    {
+      "message_id": "m_2",
+      "user_id": "u_1",
+      "status": "read",
+      "status_at": "2026-03-09T10:22:00Z"
+    },
+    {
+      "message_id": "m_3",
+      "user_id": "u_1",
+      "status": "read",
+      "status_at": "2026-03-09T10:31:30Z"
+    },
+    {
+      "message_id": "m_4",
+      "user_id": "u_2",
+      "status": "delivered",
+      "status_at": "2026-03-09T08:00:30Z"
+    },
+    {
+      "message_id": "m_4",
+      "user_id": "u_3",
+      "status": "read",
+      "status_at": "2026-03-09T08:03:00Z"
+    }
+  ],
+  "message_reactions": [
+    {
+      "message_id": "m_4",
+      "user_id": "u_2",
+      "emoji": "👍",
+      "created_at": "2026-03-09T08:06:00Z"
+    },
+    {
+      "message_id": "m_6",
+      "user_id": "u_1",
+      "emoji": "🔥",
+      "created_at": "2026-03-09T08:11:00Z"
+    }
+  ]
+}

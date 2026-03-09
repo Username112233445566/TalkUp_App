@@ -1,0 +1,1693 @@
+﻿--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\app\app.dart ---
+import 'package:flutter/material.dart';
+import '../features/chats/presentation/chats_list_screen.dart';
+
+class TalkUpApp extends StatelessWidget {
+  const TalkUpApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'TalkUp',
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+      ),
+      home: const ChatsListScreen(),
+    );
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\app\routes.dart ---
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\features\auth\presentation\login_screen.dart ---
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\features\auth\presentation\register_screen.dart ---
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\features\chats\data\mock_chat_repository.dart ---
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+import '../../../models/attachment_model.dart';
+import '../../../models/chat_member_model.dart';
+import '../../../models/chat_model.dart';
+import '../../../models/message_model.dart';
+import '../../../models/mock_data_bundle.dart';
+import '../../../models/user_model.dart';
+
+class ChatListItemModel {
+  final String chatId;
+  final String title;
+  final String subtitle;
+  final String time;
+  final bool isOnline;
+  final int unreadCount;
+  final String chatType;
+  final DateTime? lastMessageCreatedAt;
+
+  const ChatListItemModel({
+    required this.chatId,
+    required this.title,
+    required this.subtitle,
+    required this.time,
+    required this.isOnline,
+    required this.unreadCount,
+    required this.chatType,
+    required this.lastMessageCreatedAt,
+  });
+}
+
+class ChatMessageViewModel {
+  final String id;
+  final String chatId;
+  final String senderId;
+  final String senderName;
+  final bool isMine;
+  final String type;
+  final String? text;
+  final String? caption;
+  final String status;
+  final bool isEdited;
+  final DateTime createdAt;
+  final String time;
+  final String? replyPreview;
+  final List<AttachmentModel> attachments;
+
+  const ChatMessageViewModel({
+    required this.id,
+    required this.chatId,
+    required this.senderId,
+    required this.senderName,
+    required this.isMine,
+    required this.type,
+    required this.text,
+    required this.caption,
+    required this.status,
+    required this.isEdited,
+    required this.createdAt,
+    required this.time,
+    required this.replyPreview,
+    required this.attachments,
+  });
+}
+
+class ChatDetailsModel {
+  final String chatId;
+  final String title;
+  final String subtitle;
+  final bool isOnline;
+  final String chatType;
+  final List<ChatMessageViewModel> messages;
+
+  const ChatDetailsModel({
+    required this.chatId,
+    required this.title,
+    required this.subtitle,
+    required this.isOnline,
+    required this.chatType,
+    required this.messages,
+  });
+}
+
+class MockChatRepository {
+  Future<MockDataBundle> loadBundle() async {
+    final jsonString = await rootBundle.loadString('lib/mock/mock_data.json');
+    final Map<String, dynamic> jsonMap = json.decode(jsonString);
+    return MockDataBundle.fromJson(jsonMap);
+  }
+
+  Future<List<ChatListItemModel>> loadChatListItems() async {
+    final bundle = await loadBundle();
+
+    final items = bundle.chats.map((chat) {
+      final lastMessage = _findLastMessage(bundle.messages, chat);
+      final currentMember = _findChatMember(
+        members: bundle.chatMembers,
+        chatId: chat.id,
+        userId: bundle.currentUserId,
+      );
+
+      return ChatListItemModel(
+        chatId: chat.id,
+        title: _resolveChatTitle(
+          chat: chat,
+          currentUserId: bundle.currentUserId,
+          users: bundle.users,
+          members: bundle.chatMembers,
+        ),
+        subtitle: _buildLastMessageSubtitle(
+          message: lastMessage,
+          attachments: bundle.attachments,
+          users: bundle.users,
+        ),
+        time: _formatTime(lastMessage?.createdAt ?? chat.lastMessageAt),
+        isOnline: _resolveChatOnlineStatus(
+          chat: chat,
+          currentUserId: bundle.currentUserId,
+          users: bundle.users,
+          members: bundle.chatMembers,
+        ),
+        unreadCount: currentMember?.unreadCount ?? 0,
+        chatType: chat.type,
+        lastMessageCreatedAt: lastMessage?.createdAt ?? chat.lastMessageAt,
+      );
+    }).toList();
+
+    items.sort((a, b) {
+      final aTime = a.lastMessageCreatedAt;
+      final bTime = b.lastMessageCreatedAt;
+
+      if (aTime == null && bTime == null) return 0;
+      if (aTime == null) return 1;
+      if (bTime == null) return -1;
+
+      return bTime.compareTo(aTime);
+    });
+
+    return items;
+  }
+
+  Future<ChatDetailsModel> loadChatDetails(String chatId) async {
+    final bundle = await loadBundle();
+
+    final chat = bundle.chats.firstWhere((item) => item.id == chatId);
+
+    final title = _resolveChatTitle(
+      chat: chat,
+      currentUserId: bundle.currentUserId,
+      users: bundle.users,
+      members: bundle.chatMembers,
+    );
+
+    final subtitle = _resolveChatSubtitle(
+      chat: chat,
+      currentUserId: bundle.currentUserId,
+      users: bundle.users,
+      members: bundle.chatMembers,
+    );
+
+    final isOnline = _resolveChatOnlineStatus(
+      chat: chat,
+      currentUserId: bundle.currentUserId,
+      users: bundle.users,
+      members: bundle.chatMembers,
+    );
+
+    final messages = bundle.messages
+        .where((message) => message.chatId == chatId && message.deletedAt == null)
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    final viewMessages = messages.map((message) {
+      final sender = _findUser(bundle.users, message.senderId);
+      final replyMessage = message.replyToMessageId == null
+          ? null
+          : _findMessageById(bundle.messages, message.replyToMessageId!);
+
+      final replyPreview = replyMessage == null
+          ? null
+          : _buildReplyPreview(
+        message: replyMessage,
+        attachments: bundle.attachments,
+      );
+
+      final attachments = bundle.attachments
+          .where((attachment) => attachment.messageId == message.id)
+          .toList()
+        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+      return ChatMessageViewModel(
+        id: message.id,
+        chatId: message.chatId,
+        senderId: message.senderId ?? '',
+        senderName: sender?.displayName ?? 'Unknown',
+        isMine: message.senderId == bundle.currentUserId,
+        type: message.type,
+        text: message.text,
+        caption: message.caption,
+        status: message.status,
+        isEdited: message.isEdited,
+        createdAt: message.createdAt,
+        time: _formatTime(message.createdAt),
+        replyPreview: replyPreview,
+        attachments: attachments,
+      );
+    }).toList();
+
+    return ChatDetailsModel(
+      chatId: chat.id,
+      title: title,
+      subtitle: subtitle,
+      isOnline: isOnline,
+      chatType: chat.type,
+      messages: viewMessages,
+    );
+  }
+
+  MessageModel? _findLastMessage(List<MessageModel> messages, ChatModel chat) {
+    if (chat.lastMessageId != null) {
+      for (final message in messages) {
+        if (message.id == chat.lastMessageId) {
+          return message;
+        }
+      }
+    }
+
+    final chatMessages = messages.where((m) => m.chatId == chat.id).toList();
+    if (chatMessages.isEmpty) return null;
+
+    chatMessages.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return chatMessages.first;
+  }
+
+  ChatMemberModel? _findChatMember({
+    required List<ChatMemberModel> members,
+    required String chatId,
+    required String userId,
+  }) {
+    for (final member in members) {
+      if (member.chatId == chatId && member.userId == userId) {
+        return member;
+      }
+    }
+    return null;
+  }
+
+  UserModel? _findUser(List<UserModel> users, String? userId) {
+    if (userId == null) return null;
+
+    for (final user in users) {
+      if (user.id == userId) return user;
+    }
+
+    return null;
+  }
+
+  MessageModel? _findMessageById(List<MessageModel> messages, String id) {
+    for (final message in messages) {
+      if (message.id == id) return message;
+    }
+    return null;
+  }
+
+  String _resolveChatTitle({
+    required ChatModel chat,
+    required String currentUserId,
+    required List<UserModel> users,
+    required List<ChatMemberModel> members,
+  }) {
+    if (chat.type != 'private') {
+      return chat.title ?? 'Untitled chat';
+    }
+
+    final otherUser = _findOtherUser(
+      chat: chat,
+      currentUserId: currentUserId,
+      users: users,
+      members: members,
+    );
+
+    return otherUser?.displayName ?? 'Private chat';
+  }
+
+  String _resolveChatSubtitle({
+    required ChatModel chat,
+    required String currentUserId,
+    required List<UserModel> users,
+    required List<ChatMemberModel> members,
+  }) {
+    if (chat.type == 'private') {
+      final otherUser = _findOtherUser(
+        chat: chat,
+        currentUserId: currentUserId,
+        users: users,
+        members: members,
+      );
+
+      if (otherUser == null) return 'Нет данных';
+
+      if (otherUser.isOnline) return 'online';
+
+      if (otherUser.lastSeenAt == null) return 'offline';
+
+      return 'был(а) в сети в ${_formatTime(otherUser.lastSeenAt)}';
+    }
+
+    final memberCount = members
+        .where((member) => member.chatId == chat.id && member.leftAt == null)
+        .length;
+
+    return '$memberCount участников';
+  }
+
+  UserModel? _findOtherUser({
+    required ChatModel chat,
+    required String currentUserId,
+    required List<UserModel> users,
+    required List<ChatMemberModel> members,
+  }) {
+    final chatUsers = members
+        .where((member) => member.chatId == chat.id)
+        .map((member) => member.userId)
+        .toList();
+
+    String otherUserId = '';
+    for (final id in chatUsers) {
+      if (id != currentUserId) {
+        otherUserId = id;
+        break;
+      }
+    }
+
+    if (otherUserId.isEmpty) return null;
+
+    return _findUser(users, otherUserId);
+  }
+
+  bool _resolveChatOnlineStatus({
+    required ChatModel chat,
+    required String currentUserId,
+    required List<UserModel> users,
+    required List<ChatMemberModel> members,
+  }) {
+    if (chat.type != 'private') return false;
+
+    final otherUser = _findOtherUser(
+      chat: chat,
+      currentUserId: currentUserId,
+      users: users,
+      members: members,
+    );
+
+    return otherUser?.isOnline ?? false;
+  }
+
+  String _buildLastMessageSubtitle({
+    required MessageModel? message,
+    required List<AttachmentModel> attachments,
+    required List<UserModel> users,
+  }) {
+    if (message == null) return 'Нет сообщений';
+
+    final sender = _findUser(users, message.senderId);
+    final prefix = sender == null ? '' : '${sender.displayName}: ';
+
+    if ((message.text ?? '').trim().isNotEmpty) {
+      return '$prefix${message.text}';
+    }
+
+    final messageAttachments =
+    attachments.where((item) => item.messageId == message.id).toList();
+
+    if (message.type == 'image' || messageAttachments.any((a) => a.fileType == 'image')) {
+      return '${prefix}📷 Фото';
+    }
+
+    if (message.type == 'voice' || messageAttachments.any((a) => a.fileType == 'voice')) {
+      return '${prefix}🎤 Голосовое сообщение';
+    }
+
+    if (message.type == 'file' || messageAttachments.any((a) => a.fileType == 'file')) {
+      return '${prefix}📎 Файл';
+    }
+
+    if (message.type == 'video' || messageAttachments.any((a) => a.fileType == 'video')) {
+      return '${prefix}🎬 Видео';
+    }
+
+    return '${prefix}Сообщение';
+  }
+
+  String _buildReplyPreview({
+    required MessageModel message,
+    required List<AttachmentModel> attachments,
+  }) {
+    if ((message.text ?? '').trim().isNotEmpty) {
+      return message.text!;
+    }
+
+    final messageAttachments =
+    attachments.where((item) => item.messageId == message.id).toList();
+
+    if (message.type == 'image' || messageAttachments.any((a) => a.fileType == 'image')) {
+      return 'Фото';
+    }
+
+    if (message.type == 'voice' || messageAttachments.any((a) => a.fileType == 'voice')) {
+      return 'Голосовое сообщение';
+    }
+
+    if (message.type == 'file' || messageAttachments.any((a) => a.fileType == 'file')) {
+      return 'Файл';
+    }
+
+    if (message.type == 'video' || messageAttachments.any((a) => a.fileType == 'video')) {
+      return 'Видео';
+    }
+
+    return 'Сообщение';
+  }
+
+  String _formatTime(DateTime? dateTime) {
+    if (dateTime == null) return '';
+
+    final local = dateTime.toLocal();
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\features\chats\presentation\chats_list_screen.dart ---
+import 'package:flutter/material.dart';
+
+import '../data/mock_chat_repository.dart';
+import 'chat_screen.dart';
+
+class ChatsListScreen extends StatefulWidget {
+  const ChatsListScreen({super.key});
+
+  @override
+  State<ChatsListScreen> createState() => _ChatsListScreenState();
+}
+
+class _ChatsListScreenState extends State<ChatsListScreen> {
+  final MockChatRepository _repository = MockChatRepository();
+
+  late Future<List<ChatListItemModel>> _futureChats;
+
+  @override
+  void initState() {
+    super.initState();
+    _futureChats = _repository.loadChatListItems();
+  }
+
+  Future<void> _reloadChats() async {
+    setState(() {
+      _futureChats = _repository.loadChatListItems();
+    });
+
+    await _futureChats;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('TalkUp'),
+        centerTitle: true,
+      ),
+      body: FutureBuilder<List<ChatListItemModel>>(
+        future: _futureChats,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Ошибка загрузки: ${snapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+
+          final chats = snapshot.data ?? [];
+
+          if (chats.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: _reloadChats,
+              child: ListView(
+                children: const [
+                  SizedBox(height: 220),
+                  Center(
+                    child: Text('Чаты пока пустые'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: _reloadChats,
+            child: ListView.separated(
+              itemCount: chats.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final chat = chats[index];
+
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  leading: Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 24,
+                        child: Text(
+                          chat.title.isNotEmpty ? chat.title[0].toUpperCase() : '?',
+                        ),
+                      ),
+                      if (chat.isOnline)
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: Colors.green,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Theme.of(context).scaffoldBackgroundColor,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          chat.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        chat.time,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            chat.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (chat.unreadCount > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.blue,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              chat.unreadCount.toString(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ChatScreen(
+                          chatId: chat.chatId,
+                        ),
+                      ),
+                    );
+
+                    if (mounted) {
+                      _reloadChats();
+                    }
+                  },
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\features\chats\presentation\chat_screen.dart ---
+import 'package:flutter/material.dart';
+
+import '../data/mock_chat_repository.dart';
+
+class ChatScreen extends StatefulWidget {
+  final String chatId;
+
+  const ChatScreen({
+    super.key,
+    required this.chatId,
+  });
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  final MockChatRepository _repository = MockChatRepository();
+  final TextEditingController _messageController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+
+  late Future<ChatDetailsModel> _futureChat;
+  final List<ChatMessageViewModel> _localMessages = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _futureChat = _repository.loadChatDetails(widget.chatId);
+  }
+
+  Future<void> _reloadChat() async {
+    setState(() {
+      _futureChat = _repository.loadChatDetails(widget.chatId);
+      _localMessages.clear();
+    });
+
+    await _futureChat;
+  }
+
+  void _sendMessage(ChatDetailsModel chat) {
+    final text = _messageController.text.trim();
+    if (text.isEmpty) return;
+
+    final now = DateTime.now();
+
+    final localMessage = ChatMessageViewModel(
+      id: 'local_${now.microsecondsSinceEpoch}',
+      chatId: chat.chatId,
+      senderId: 'local_me',
+      senderName: 'Вы',
+      isMine: true,
+      type: 'text',
+      text: text,
+      caption: null,
+      status: 'sent',
+      isEdited: false,
+      createdAt: now,
+      time: _formatTime(now),
+      replyPreview: null,
+      attachments: const [],
+    );
+
+    setState(() {
+      _localMessages.add(localMessage);
+    });
+
+    _messageController.clear();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent + 120,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<ChatDetailsModel>(
+      future: _futureChat,
+      builder: (context, snapshot) {
+        final title = snapshot.data?.title ?? 'Чат';
+
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 0,
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (snapshot.hasData)
+                  Text(
+                    snapshot.data!.subtitle,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
+          body: _buildBody(snapshot),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(AsyncSnapshot<ChatDetailsModel> snapshot) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    if (snapshot.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            'Ошибка загрузки чата: ${snapshot.error}',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+
+    final chat = snapshot.data;
+    if (chat == null) {
+      return const Center(
+        child: Text('Чат не найден'),
+      );
+    }
+
+    final allMessages = [...chat.messages, ..._localMessages]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    return Column(
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _reloadChat,
+            child: ListView.builder(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(12),
+              itemCount: allMessages.length,
+              itemBuilder: (context, index) {
+                final message = allMessages[index];
+                final showSenderName = !message.isMine && chat.chatType != 'private';
+
+                return _MessageBubble(
+                  message: message,
+                  showSenderName: showSenderName,
+                );
+              },
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _messageController,
+                    minLines: 1,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.newline,
+                    decoration: InputDecoration(
+                      hintText: 'Введите сообщение',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: () => _sendMessage(chat),
+                  icon: const Icon(Icons.send),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatTime(DateTime dateTime) {
+    final local = dateTime.toLocal();
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+}
+
+class _MessageBubble extends StatelessWidget {
+  final ChatMessageViewModel message;
+  final bool showSenderName;
+
+  const _MessageBubble({
+    required this.message,
+    required this.showSenderName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final alignment =
+    message.isMine ? Alignment.centerRight : Alignment.centerLeft;
+    final bubbleColor =
+    message.isMine ? Colors.blue.shade100 : Colors.grey.shade200;
+    final crossAxis =
+    message.isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start;
+
+    return Align(
+      alignment: alignment,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bubbleColor,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: crossAxis,
+            children: [
+              if (showSenderName)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    message.senderName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              if (message.replyPreview != null)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.06),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    message.replyPreview!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              if (message.attachments.isNotEmpty) ...[
+                ...message.attachments.map(
+                      (attachment) => Container(
+                    width: 220,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.55),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(_iconForAttachment(attachment.fileType)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            attachment.fileName ?? attachment.fileType,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if ((message.text ?? '').isNotEmpty)
+                Text(
+                  message.text!,
+                  style: const TextStyle(fontSize: 15),
+                ),
+              if ((message.caption ?? '').isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    message.caption!,
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    message.time,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                  if (message.isEdited)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text(
+                        'изменено',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ),
+                  if (message.isMine)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Icon(
+                        _iconForStatus(message.status),
+                        size: 14,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static IconData _iconForAttachment(String type) {
+    switch (type) {
+      case 'image':
+        return Icons.image_outlined;
+      case 'video':
+        return Icons.videocam_outlined;
+      case 'voice':
+        return Icons.mic_none;
+      case 'file':
+      default:
+        return Icons.attach_file;
+    }
+  }
+
+  static IconData _iconForStatus(String status) {
+    switch (status) {
+      case 'read':
+        return Icons.done_all;
+      case 'delivered':
+        return Icons.done_all;
+      case 'sent':
+      default:
+        return Icons.done;
+    }
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\features\profile\presentation\profile_screen.dart ---
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\mock\mock_data.json ---
+{
+  "current_user_id": "u_1",
+  "users": [
+    {
+      "id": "u_1",
+      "phone": "+996700000001",
+      "username": "umar",
+      "display_name": "Umar",
+      "avatar_url": null,
+      "bio": "Building TalkUp",
+      "is_online": true,
+      "last_seen_at": "2026-03-09T10:30:00Z",
+      "is_verified": false
+    },
+    {
+      "id": "u_2",
+      "phone": "+996700000002",
+      "username": "ali",
+      "display_name": "Ali",
+      "avatar_url": null,
+      "bio": "Backend developer",
+      "is_online": false,
+      "last_seen_at": "2026-03-09T09:50:00Z",
+      "is_verified": false
+    },
+    {
+      "id": "u_3",
+      "phone": "+996700000003",
+      "username": "team",
+      "display_name": "TalkUp Team",
+      "avatar_url": null,
+      "bio": "Core team",
+      "is_online": true,
+      "last_seen_at": "2026-03-09T10:25:00Z",
+      "is_verified": true
+    }
+  ],
+  "chats": [
+    {
+      "id": "c_1",
+      "type": "private",
+      "title": null,
+      "description": null,
+      "username": null,
+      "photo_url": null,
+      "is_public": false,
+      "created_by": "u_1",
+      "last_message_id": "m_3",
+      "last_message_at": "2026-03-09T10:31:00Z",
+      "member_count": 2,
+      "created_at": "2026-03-08T09:00:00Z",
+      "updated_at": "2026-03-09T10:31:00Z"
+    },
+    {
+      "id": "c_2",
+      "type": "group",
+      "title": "TalkUp Team",
+      "description": "Core team discussion",
+      "username": null,
+      "photo_url": null,
+      "is_public": false,
+      "created_by": "u_1",
+      "last_message_id": "m_6",
+      "last_message_at": "2026-03-09T08:10:00Z",
+      "member_count": 3,
+      "created_at": "2026-03-07T12:00:00Z",
+      "updated_at": "2026-03-09T08:10:00Z"
+    }
+  ],
+  "chat_members": [
+    {
+      "chat_id": "c_1",
+      "user_id": "u_1",
+      "role": "member",
+      "joined_at": "2026-03-08T09:00:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_3",
+      "unread_count": 0,
+      "is_archived": false,
+      "left_at": null
+    },
+    {
+      "chat_id": "c_1",
+      "user_id": "u_2",
+      "role": "member",
+      "joined_at": "2026-03-08T09:00:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_3",
+      "unread_count": 0,
+      "is_archived": false,
+      "left_at": null
+    },
+    {
+      "chat_id": "c_2",
+      "user_id": "u_1",
+      "role": "owner",
+      "joined_at": "2026-03-07T12:00:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_6",
+      "unread_count": 0,
+      "is_archived": false,
+      "left_at": null
+    },
+    {
+      "chat_id": "c_2",
+      "user_id": "u_2",
+      "role": "admin",
+      "joined_at": "2026-03-07T12:05:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_6",
+      "unread_count": 0,
+      "is_archived": false,
+      "left_at": null
+    },
+    {
+      "chat_id": "c_2",
+      "user_id": "u_3",
+      "role": "member",
+      "joined_at": "2026-03-07T12:10:00Z",
+      "muted_until": null,
+      "last_read_message_id": "m_5",
+      "unread_count": 1,
+      "is_archived": false,
+      "left_at": null
+    }
+  ],
+  "messages": [
+    {
+      "id": "m_1",
+      "chat_id": "c_1",
+      "sender_id": "u_1",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Салам",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T10:20:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_2",
+      "chat_id": "c_1",
+      "sender_id": "u_2",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Салам, как дела?",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T10:21:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_3",
+      "chat_id": "c_1",
+      "sender_id": "u_2",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Как идет разработка?",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T10:31:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_4",
+      "chat_id": "c_2",
+      "sender_id": "u_1",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Нужно сначала сделать MVP",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T08:00:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_5",
+      "chat_id": "c_2",
+      "sender_id": "u_2",
+      "sender_type": "user",
+      "reply_to_message_id": "m_4",
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "Согласен, начнем с чатов и сообщений",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T08:05:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_6",
+      "chat_id": "c_2",
+      "sender_id": "u_3",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "text",
+      "text": "UI можно пока делать на mock JSON",
+      "caption": null,
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T08:10:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "m_7",
+      "chat_id": "c_2",
+      "sender_id": "u_1",
+      "sender_type": "user",
+      "reply_to_message_id": null,
+      "forwarded_from_message_id": null,
+      "type": "image",
+      "text": null,
+      "caption": "Вот пример экрана списка чатов",
+      "metadata_json": null,
+      "is_edited": false,
+      "created_at": "2026-03-09T08:12:00Z",
+      "edited_at": null,
+      "deleted_at": null
+    }
+  ],
+  "attachments": [
+    {
+      "id": "a_1",
+      "message_id": "m_7",
+      "file_type": "image",
+      "file_url": "https://example.com/mock/chat-list.png",
+      "thumbnail_url": "https://example.com/mock/chat-list-thumb.png",
+      "storage_key": "mock/chat-list.png",
+      "file_name": "chat-list.png",
+      "mime_type": "image/png",
+      "file_size": 184320,
+      "duration_seconds": null,
+      "width": 1080,
+      "height": 1920,
+      "sort_order": 0,
+      "created_at": "2026-03-09T08:12:00Z"
+    }
+  ],
+  "message_statuses": [
+    {
+      "message_id": "m_1",
+      "user_id": "u_2",
+      "status": "read",
+      "status_at": "2026-03-09T10:21:30Z"
+    },
+    {
+      "message_id": "m_2",
+      "user_id": "u_1",
+      "status": "read",
+      "status_at": "2026-03-09T10:22:00Z"
+    },
+    {
+      "message_id": "m_3",
+      "user_id": "u_1",
+      "status": "read",
+      "status_at": "2026-03-09T10:31:30Z"
+    },
+    {
+      "message_id": "m_4",
+      "user_id": "u_2",
+      "status": "delivered",
+      "status_at": "2026-03-09T08:00:30Z"
+    },
+    {
+      "message_id": "m_4",
+      "user_id": "u_3",
+      "status": "read",
+      "status_at": "2026-03-09T08:03:00Z"
+    }
+  ],
+  "message_reactions": [
+    {
+      "message_id": "m_4",
+      "user_id": "u_2",
+      "emoji": "👍",
+      "created_at": "2026-03-09T08:06:00Z"
+    },
+    {
+      "message_id": "m_6",
+      "user_id": "u_1",
+      "emoji": "🔥",
+      "created_at": "2026-03-09T08:11:00Z"
+    }
+  ]
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\models\attachment_model.dart ---
+class AttachmentModel {
+  final String id;
+  final String messageId;
+  final String fileType;
+  final String fileUrl;
+  final String? thumbnailUrl;
+  final String? storageKey;
+  final String? fileName;
+  final String? mimeType;
+  final int? fileSize;
+  final int? durationSeconds;
+  final int? width;
+  final int? height;
+  final int sortOrder;
+  final DateTime createdAt;
+
+  const AttachmentModel({
+    required this.id,
+    required this.messageId,
+    required this.fileType,
+    required this.fileUrl,
+    required this.thumbnailUrl,
+    required this.storageKey,
+    required this.fileName,
+    required this.mimeType,
+    required this.fileSize,
+    required this.durationSeconds,
+    required this.width,
+    required this.height,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+
+  factory AttachmentModel.fromJson(Map<String, dynamic> json) {
+    return AttachmentModel(
+      id: json['id'] as String,
+      messageId: json['message_id'] as String,
+      fileType: json['file_type'] as String,
+      fileUrl: json['file_url'] as String,
+      thumbnailUrl: json['thumbnail_url'] as String?,
+      storageKey: json['storage_key'] as String?,
+      fileName: json['file_name'] as String?,
+      mimeType: json['mime_type'] as String?,
+      fileSize: (json['file_size'] as num?)?.toInt(),
+      durationSeconds: (json['duration_seconds'] as num?)?.toInt(),
+      width: (json['width'] as num?)?.toInt(),
+      height: (json['height'] as num?)?.toInt(),
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\models\chat_member_model.dart ---
+class ChatModel {
+  final String id;
+  final String type;
+  final String? title;
+  final String? description;
+  final String? username;
+  final String? photoUrl;
+  final bool isPublic;
+  final String? createdBy;
+  final String? lastMessageId;
+  final DateTime? lastMessageAt;
+  final int memberCount;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const ChatModel({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.description,
+    required this.username,
+    required this.photoUrl,
+    required this.isPublic,
+    required this.createdBy,
+    required this.lastMessageId,
+    required this.lastMessageAt,
+    required this.memberCount,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory ChatModel.fromJson(Map<String, dynamic> json) {
+    return ChatModel(
+      id: json['id'] as String,
+      type: json['type'] as String,
+      title: json['title'] as String?,
+      description: json['description'] as String?,
+      username: json['username'] as String?,
+      photoUrl: json['photo_url'] as String?,
+      isPublic: (json['is_public'] as bool?) ?? false,
+      createdBy: json['created_by'] as String?,
+      lastMessageId: json['last_message_id'] as String?,
+      lastMessageAt: json['last_message_at'] != null
+          ? DateTime.parse(json['last_message_at'] as String)
+          : null,
+      memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+    );
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\models\chat_model.dart ---
+class ChatModel {
+  final String id;
+  final String type;
+  final String? title;
+  final String? description;
+  final String? username;
+  final String? photoUrl;
+  final bool isPublic;
+  final String? createdBy;
+  final String? lastMessageId;
+  final DateTime? lastMessageAt;
+  final int memberCount;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const ChatModel({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.description,
+    required this.username,
+    required this.photoUrl,
+    required this.isPublic,
+    required this.createdBy,
+    required this.lastMessageId,
+    required this.lastMessageAt,
+    required this.memberCount,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory ChatModel.fromJson(Map<String, dynamic> json) {
+    return ChatModel(
+      id: json['id'] as String,
+      type: json['type'] as String,
+      title: json['title'] as String?,
+      description: json['description'] as String?,
+      username: json['username'] as String?,
+      photoUrl: json['photo_url'] as String?,
+      isPublic: (json['is_public'] as bool?) ?? false,
+      createdBy: json['created_by'] as String?,
+      lastMessageId: json['last_message_id'] as String?,
+      lastMessageAt: json['last_message_at'] != null
+          ? DateTime.parse(json['last_message_at'] as String)
+          : null,
+      memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+    );
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\models\message_model.dart ---
+class MessageModel {
+  final String id;
+  final String chatId;
+  final String? senderId;
+  final String senderType;
+  final String? replyToMessageId;
+  final String? forwardedFromMessageId;
+  final String type;
+  final String? text;
+  final String? caption;
+  final String? metadataJson;
+  final bool isEdited;
+  final DateTime createdAt;
+  final DateTime? editedAt;
+  final DateTime? deletedAt;
+  final String status;
+
+  const MessageModel({
+    required this.id,
+    required this.chatId,
+    required this.senderId,
+    required this.senderType,
+    required this.replyToMessageId,
+    required this.forwardedFromMessageId,
+    required this.type,
+    required this.text,
+    required this.caption,
+    required this.metadataJson,
+    required this.isEdited,
+    required this.createdAt,
+    required this.editedAt,
+    required this.deletedAt,
+    required this.status,
+  });
+
+  factory MessageModel.fromJson(Map<String, dynamic> json) {
+    return MessageModel(
+      id: json['id'] as String,
+      chatId: json['chat_id'] as String,
+      senderId: json['sender_id'] as String?,
+      senderType: (json['sender_type'] as String?) ?? 'user',
+      replyToMessageId: json['reply_to_message_id'] as String?,
+      forwardedFromMessageId: json['forwarded_from_message_id'] as String?,
+      type: json['type'] as String,
+      text: json['text'] as String?,
+      caption: json['caption'] as String?,
+      metadataJson: json['metadata_json'] as String?,
+      isEdited: (json['is_edited'] as bool?) ?? false,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      editedAt: json['edited_at'] != null
+          ? DateTime.parse(json['edited_at'] as String)
+          : null,
+      deletedAt: json['deleted_at'] != null
+          ? DateTime.parse(json['deleted_at'] as String)
+          : null,
+      status: (json['status'] as String?) ?? 'sent',
+    );
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\models\mock_data_bundle.dart ---
+import 'attachment_model.dart';
+import 'chat_member_model.dart';
+import 'chat_model.dart';
+import 'message_model.dart';
+import 'user_model.dart';
+
+class MockDataBundle {
+  final String currentUserId;
+  final List<UserModel> users;
+  final List<ChatModel> chats;
+  final List<ChatMemberModel> chatMembers;
+  final List<MessageModel> messages;
+  final List<AttachmentModel> attachments;
+
+  const MockDataBundle({
+    required this.currentUserId,
+    required this.users,
+    required this.chats,
+    required this.chatMembers,
+    required this.messages,
+    required this.attachments,
+  });
+
+  factory MockDataBundle.fromJson(Map<String, dynamic> json) {
+    return MockDataBundle(
+      currentUserId: json['current_user_id'] as String,
+      users: (json['users'] as List<dynamic>)
+          .map((item) => UserModel.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      chats: (json['chats'] as List<dynamic>)
+          .map((item) => ChatModel.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      chatMembers: (json['chat_members'] as List<dynamic>)
+          .map((item) => ChatMemberModel.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      messages: (json['messages'] as List<dynamic>)
+          .map((item) => MessageModel.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      attachments: (json['attachments'] as List<dynamic>? ?? [])
+          .map((item) => AttachmentModel.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\models\user_model.dart ---
+class UserModel {
+  final String id;
+  final String phone;
+  final String? username;
+  final String displayName;
+  final String? avatarUrl;
+  final String? bio;
+  final bool isOnline;
+  final DateTime? lastSeenAt;
+  final bool isVerified;
+
+  const UserModel({
+    required this.id,
+    required this.phone,
+    required this.username,
+    required this.displayName,
+    required this.avatarUrl,
+    required this.bio,
+    required this.isOnline,
+    required this.lastSeenAt,
+    required this.isVerified,
+  });
+
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    return UserModel(
+      id: json['id'] as String,
+      phone: json['phone'] as String,
+      username: json['username'] as String?,
+      displayName: json['display_name'] as String,
+      avatarUrl: json['avatar_url'] as String?,
+      bio: json['bio'] as String?,
+      isOnline: (json['is_online'] as bool?) ?? false,
+      lastSeenAt: json['last_seen_at'] != null
+          ? DateTime.parse(json['last_seen_at'] as String)
+          : null,
+      isVerified: (json['is_verified'] as bool?) ?? false,
+    );
+  }
+}
+
+-------------------------------------------
+
+--- ФАЙЛ: C:\Users\Umar\StudioProjects\talk_app\lib\main.dart ---
+import 'package:flutter/material.dart';
+import 'app/app.dart';
+
+void main() {
+  runApp(const TalkUpApp());
+}
+
+-------------------------------------------
+
